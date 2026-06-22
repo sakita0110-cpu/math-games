@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ゾンビ計算サバイバル</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: "Hiragino Sans", "Arial", sans-serif;
+    background: #0c0c0c;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    touch-action: manipulation;
+    color: #fff;
+  }
+  #app {
+    width: 100%;
+    max-width: 420px;
+    padding: 16px;
+  }
+  .card {
+    background: linear-gradient(160deg, #1a1a1a 0%, #2a0a0a 100%);
+    border: 2px solid #7a0e0e;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 0 30px rgba(200,0,0,0.35), inset 0 0 40px rgba(0,0,0,0.6);
+    text-align: center;
+  }
+  h1 {
+    font-size: 26px;
+    color: #ff3b3b;
+    margin: 0 0 4px;
+    letter-spacing: 2px;
+    text-shadow: 0 0 12px rgba(255,40,40,0.7);
+  }
+  p.sub {
+    color: #9aa89a;
+    margin: 0 0 20px;
+    font-size: 13px;
+  }
+  .level-btn {
+    display: block;
+    width: 100%;
+    padding: 16px;
+    margin: 10px 0;
+    border: 2px solid rgba(255,255,255,0.15);
+    border-radius: 10px;
+    font-size: 17px;
+    font-weight: bold;
+    cursor: pointer;
+    color: #fff;
+    transition: transform 0.1s;
+    letter-spacing: 1px;
+  }
+  .level-btn:active { transform: scale(0.96); }
+  .lv1 { background: linear-gradient(135deg, #2e7d32, #1b5e20); }
+  .lv2 { background: linear-gradient(135deg, #8a6d00, #5c4400); }
+  .lv3 { background: linear-gradient(135deg, #8a1414, #4a0a0a); }
+
+  #game { display: none; }
+  .hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    color: #ccc;
+    margin-bottom: 10px;
+  }
+  .lives { font-size: 18px; letter-spacing: 2px; }
+  .timer-wrap {
+    margin: 6px auto 14px;
+    width: 86px;
+    height: 86px;
+    position: relative;
+  }
+  .timer-ring {
+    width: 86px;
+    height: 86px;
+    border-radius: 50%;
+    background: conic-gradient(#3ddc6a var(--p, 100%), #2a2a2a 0);
+    transition: background 0.2s linear;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .timer-num {
+    width: 70px;
+    height: 70px;
+    border-radius: 50%;
+    background: #111;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 30px;
+    font-weight: bold;
+    color: #fff;
+  }
+  .timer-ring.warn .timer-num { color: #ff5252; }
+
+  .question {
+    font-size: 44px;
+    font-weight: bold;
+    color: #fff;
+    margin: 8px 0 16px;
+    min-height: 56px;
+    text-shadow: 0 0 10px rgba(255,255,255,0.2);
+  }
+  .choices {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .choice-btn {
+    padding: 18px;
+    font-size: 26px;
+    font-weight: bold;
+    border: 2px solid #444;
+    border-radius: 10px;
+    background: #1c1c1c;
+    color: #eee;
+    cursor: pointer;
+    transition: transform 0.1s, background 0.15s;
+  }
+  .choice-btn:active { transform: scale(0.94); }
+  .choice-btn.correct { background: #2e7d32; border-color: #4caf50; }
+  .choice-btn.wrong { background: #8a1414; border-color: #ff5252; }
+
+  /* ---- シューティング演出 ---- */
+  #shoot-overlay, #bite-overlay {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    z-index: 999;
+    background: rgba(0,0,0,0.0);
+  }
+  #shoot-overlay { background: rgba(0,0,0,0.55); position: relative; }
+  .shoot-stage { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+  .crosshair {
+    font-size: 22vmin;
+    animation: crosshairIn 0.18s ease;
+    position: absolute;
+  }
+  @keyframes crosshairIn {
+    0% { transform: scale(2.4); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .zombie-hit {
+    font-size: 40vmin;
+    line-height: 1;
+    animation: hitFlinch 0.7s ease forwards;
+    filter: drop-shadow(0 0 20px rgba(255,0,0,0.5));
+  }
+  @keyframes hitFlinch {
+    0% { transform: scale(1) rotate(0deg) translateX(0); filter: brightness(1); }
+    15% { transform: scale(1.05) rotate(-6deg) translateX(-14px); filter: brightness(2) saturate(0) brightness(1.6); }
+    35% { transform: scale(0.95) rotate(5deg) translateX(10px); filter: brightness(1.3) hue-rotate(-20deg); }
+    55% { transform: scale(1.02) rotate(-3deg) translateX(-6px); filter: brightness(1); }
+    100% { transform: scale(0.85) rotate(8deg) translateX(4px) translateY(20px); opacity: 0.3; filter: brightness(0.8); }
+  }
+  .pain-text {
+    position: absolute;
+    top: 15%;
+    font-size: 9vmin;
+    color: #ffe14d;
+    font-weight: 900;
+    text-shadow: 0 0 14px #ff7700, 2px 2px 0 #7a0000;
+    animation: painTextPop 0.6s ease forwards;
+  }
+  @keyframes painTextPop {
+    0% { transform: translateY(0) scale(0.5) rotate(-10deg); opacity: 0; }
+    30% { transform: translateY(-20px) scale(1.3) rotate(-10deg); opacity: 1; }
+    100% { transform: translateY(-60px) scale(1) rotate(-10deg); opacity: 0; }
+  }
+  .blood-splat {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #aa0000;
+    opacity: 0;
+    animation: splatFly 0.55s ease-out forwards;
+  }
+  @keyframes splatFly {
+    0% { opacity: 1; transform: translate(0,0) scale(1); }
+    100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.3); }
+  }
+  .bang-text {
+    position: absolute;
+    bottom: 12%;
+    font-size: 13vmin;
+    color: #ffdd33;
+    font-weight: 900;
+    text-shadow: 0 0 20px #ff7700, 3px 3px 0 #b30000;
+    animation: bangPop 0.25s ease;
+    transform: rotate(-6deg);
+  }
+  @keyframes bangPop {
+    0% { transform: scale(0.2) rotate(-6deg); opacity: 0; }
+    60% { transform: scale(1.3) rotate(-6deg); opacity: 1; }
+    100% { transform: scale(1) rotate(-6deg); opacity: 1; }
+  }
+  .muzzle-flash {
+    position: fixed;
+    inset: 0;
+    background: #fff;
+    opacity: 0;
+    z-index: 1000;
+    pointer-events: none;
+  }
+  .muzzle-flash.flash { animation: flashFade 0.12s ease; }
+  @keyframes flashFade {
+    0% { opacity: 0.9; }
+    100% { opacity: 0; }
+  }
+
+  /* ---- ガラスが割れる演出 ---- */
+  #crack-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1002;
+    pointer-events: none;
+    opacity: 0;
+  }
+  #crack-overlay svg { width: 100%; height: 100%; }
+  #crack-overlay.show {
+    opacity: 1;
+    animation: crackShatter 0.55s ease-in forwards;
+    animation-delay: 0.25s;
+  }
+  @keyframes crackShatter {
+    0% { opacity: 1; transform: scale(1); filter: brightness(1.3); }
+    40% { opacity: 1; transform: scale(1.03); }
+    100% { opacity: 0; transform: scale(1.4); filter: brightness(0.6); }
+  }
+
+  /* ---- 噬まれる演出 ---- */
+  #bite-overlay {
+    background: #000;
+  }
+  #bite-overlay.strobe {
+    animation: strobeFlicker 0.7s steps(2, jump-none) 0s;
+  }
+  @keyframes strobeFlicker {
+    0%, 100% { background: #1a0000; }
+    25% { background: #6e0000; }
+    50% { background: #000; }
+    75% { background: #4a0000; }
+  }
+  .zombie-bite {
+    font-size: 0;
+    animation: jumpScare 0.45s cubic-bezier(.2,1.8,.4,1) forwards, biteShake 0.5s ease infinite 0.45s;
+    filter: drop-shadow(0 0 50px rgba(255,0,0,0.85)) contrast(1.3) saturate(1.4);
+  }
+  @keyframes jumpScare {
+    0% { font-size: 8vmin; opacity: 0; }
+    60% { font-size: 95vmin; opacity: 1; }
+    100% { font-size: 78vmin; opacity: 1; }
+  }
+  @keyframes biteShake {
+    0%, 100% { transform: translate(0,0) rotate(0deg); }
+    20% { transform: translate(-10px, 4px) rotate(-4deg); }
+    40% { transform: translate(10px, -4px) rotate(4deg); }
+    60% { transform: translate(-7px, 0) rotate(-3deg); }
+    80% { transform: translate(7px, 0) rotate(3deg); }
+  }
+  .bite-text {
+    font-size: 11vmin;
+    color: #ff1414;
+    font-weight: 900;
+    text-shadow: 0 0 18px #ff0000, 3px 3px 0 #000;
+    margin-top: 6px;
+    animation: biteTextPulse 0.4s ease infinite;
+  }
+  @keyframes biteTextPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.15); }
+  }
+  body.shake-screen { animation: screenShake 0.4s ease; }
+  @keyframes screenShake {
+    0%, 100% { transform: translate(0,0); }
+    20% { transform: translate(-8px, 4px); }
+    40% { transform: translate(8px, -6px); }
+    60% { transform: translate(-6px, 5px); }
+    80% { transform: translate(6px, -3px); }
+  }
+  .blood-drip {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 60px;
+    background: linear-gradient(to bottom, rgba(140,0,0,0.9), rgba(140,0,0,0));
+    z-index: 1001;
+    pointer-events: none;
+    display: none;
+  }
+  .blood-drip.show { display: block; }
+
+  #result, #gameover { display: none; }
+  .result-emoji { font-size: 60px; margin-bottom: 8px; }
+  .back-btn {
+    margin-top: 18px;
+    padding: 14px 24px;
+    border: 2px solid #ff5252;
+    border-radius: 10px;
+    background: #2a0a0a;
+    color: #fff;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  .bgm-btn {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 1000;
+    background: #1c1c1c;
+    border: 2px solid #555;
+    border-radius: 50%;
+    width: 44px;
+    height: 44px;
+    font-size: 18px;
+    color: #fff;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<button class="bgm-btn" id="bgmBtn" onclick="toggleBgm()">🔇</button>
+<div class="blood-drip" id="bloodDrip"></div>
+
+<div id="app">
+  <div class="card" id="menu">
+    <h1>🧟 ゾンビ計算サバイバル</h1>
+    <p class="sub">10秒以内に答えないと、かまれるぞ!正解で銃で倒せ!</p>
+    <button class="level-btn lv1" onclick="startGame(1)">🟢 かんたん (10までのたし算)</button>
+    <button class="level-btn lv2" onclick="startGame(2)">🟡 ふつう (20までのたし算・ひき算)</button>
+    <button class="level-btn lv3" onclick="startGame(3)">🔴 むずかしい (くり上がり・くり下がり)</button>
+  </div>
+
+  <div class="card" id="game">
+    <div class="hud">
+      <span id="qcount">もんだい 1/10</span>
+      <span class="lives" id="lives">❤️❤️❤️</span>
+      <span id="score">💥 0</span>
+    </div>
+    <div class="timer-wrap">
+      <div class="timer-ring" id="timerRing" style="--p:100%">
+        <div class="timer-num" id="timerNum">10</div>
+      </div>
+    </div>
+    <div class="question" id="question">?</div>
+    <div class="choices" id="choices"></div>
+  </div>
+
+  <div class="card" id="result">
+    <div class="result-emoji" id="resultEmoji">🏆</div>
+    <h1 id="resultTitle">生存成功!</h1>
+    <p class="sub" id="resultScore">10問中 8体 撃破!</p>
+    <button class="back-btn" onclick="goMenu()">もう一度たたかう</button>
+  </div>
+
+  <div class="card" id="gameover">
+    <div class="result-emoji">💀</div>
+    <h1 style="color:#ff3b3b;">GAME OVER</h1>
+    <p class="sub" id="gameoverScore">ゾンビにやられた…</p>
+    <button class="back-btn" onclick="goMenu()">もう一度たたかう</button>
+  </div>
+</div>
+
+<div id="shoot-overlay">
+  <div class="shoot-stage" id="shootStage">
+    <div class="zombie-hit" id="zombieHit">🧟</div>
+    <div class="crosshair">🎯</div>
+    <div class="bang-text">BANG!!</div>
+    <div class="pain-text" id="painText">ぐああ!!</div>
+  </div>
+</div>
+<div class="muzzle-flash" id="muzzleFlash"></div>
+<div id="crack-overlay">
+  <svg viewBox="0 0 400 800" preserveAspectRatio="none">
+    <g stroke="#ffffff" stroke-width="2" fill="none" opacity="0.9">
+      <path d="M200 400 L150 250 L120 150 L100 40"/>
+      <path d="M200 400 L260 230 L300 120 L330 20"/>
+      <path d="M200 400 L90 380 L10 360 L0 340"/>
+      <path d="M200 400 L300 420 L390 440 L400 460"/>
+      <path d="M200 400 L170 520 L140 650 L110 780"/>
+      <path d="M200 400 L240 540 L270 660 L300 790"/>
+      <path d="M200 400 L60 300 L0 260"/>
+      <path d="M200 400 L340 320 L400 280"/>
+      <path d="M150 250 L190 270 L230 230"/>
+      <path d="M260 230 L220 260 L240 300"/>
+      <path d="M170 520 L220 500 L260 540"/>
+      <path d="M90 380 L130 410 L150 450"/>
+      <circle cx="200" cy="400" r="14" fill="#ffffff" opacity="0.6"/>
+    </g>
+  </svg>
+</div>
+
+<div id="bite-overlay">
+  <div class="zombie-bite">🧟</div>
+  <div class="bite-text">ガブッ!!</div>
+</div>
+
+<script>
+let level = 1;
+let qIndex = 0;
+let score = 0;
+let lives = 3;
+const TOTAL = 10;
+let current = null;
+let countdownTimer = null;
+let timeLeft = 10;
+const TIME_LIMIT = 10;
+
+function rand(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+
+function makeQuestion(lv) {
+  let a, b, op;
+  if (lv === 1) {
+    op = '+';
+    a = rand(1, 8);
+    b = rand(1, 9 - a);
+  } else if (lv === 2) {
+    op = Math.random() < 0.5 ? '+' : '-';
+    if (op === '+') {
+      a = rand(1, 15);
+      b = rand(1, 20 - a);
+    } else {
+      a = rand(5, 20);
+      b = rand(1, a);
+    }
+  } else {
+    op = Math.random() < 0.5 ? '+' : '-';
+    if (op === '+') {
+      a = rand(5, 18);
+      b = rand(5, 18);
+    } else {
+      a = rand(11, 20);
+      b = rand(1, a - 1);
+      if (a - b < 1) b = a - 1;
+    }
+  }
+  const answer = op === '+' ? a + b : a - b;
+  return { a, b, op, answer };
+}
+
+function makeChoices(answer) {
+  const set = new Set([answer]);
+  while (set.size < 4) {
+    const delta = rand(-5, 5);
+    const c = answer + delta;
+    if (c >= 0 && c !== answer) set.add(c);
+  }
+  return shuffle(Array.from(set));
+}
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+// ---- Web Audio: 効果音 ----
+let audioCtx = null;
+function getCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+function playTone(freq, start, dur, type = 'sine', gainPeak = 0.25) {
+  const ctx = getCtx();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  const t0 = ctx.currentTime + start;
+  gain.gain.setValueAtTime(0, t0);
+  gain.gain.linearRampToValueAtTime(gainPeak, t0 + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.05);
+}
+function noiseBuffer(duration) {
+  const ctx = getCtx();
+  const buffer = ctx.createBuffer(1, ctx.sampleRate * duration, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  return buffer;
+}
+function playGunshot() {
+  const ctx = getCtx();
+  const noise = ctx.createBufferSource();
+  noise.buffer = noiseBuffer(0.25);
+  const gain = ctx.createGain();
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 2200;
+  gain.gain.setValueAtTime(0.5, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+  noise.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  noise.start();
+  playTone(120, 0, 0.15, 'square', 0.3);
+}
+function playBiteSound() {
+  const ctx = getCtx();
+  const noise = ctx.createBufferSource();
+  noise.buffer = noiseBuffer(0.35);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.4, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+  noise.connect(gain);
+  gain.connect(ctx.destination);
+  noise.start();
+  playTone(180, 0, 0.4, 'sawtooth', 0.25);
+  playTone(90, 0.08, 0.5, 'sawtooth', 0.2);
+}
+function playTickSound(urgent) {
+  playTone(urgent ? 880 : 660, 0, 0.08, 'square', 0.08);
+}
+
+// ---- BGM(緊張感のあるループ) ----
+let bgmOn = false;
+let bgmTimerHandle = null;
+const bgmPattern = [110, 110, 130.81, 110, 116.54, 110, 110, 98];
+let bgmStep = 0;
+function bgmTick() {
+  if (!bgmOn) return;
+  playTone(bgmPattern[bgmStep % bgmPattern.length], 0, 0.3, 'sawtooth', 0.05);
+  bgmStep++;
+  bgmTimerHandle = setTimeout(bgmTick, 280);
+}
+function toggleBgm() {
+  bgmOn = !bgmOn;
+  const btn = document.getElementById('bgmBtn');
+  if (bgmOn) {
+    getCtx().resume();
+    btn.textContent = '🔊';
+    bgmStep = 0;
+    bgmTick();
+  } else {
+    btn.textContent = '🔇';
+    clearTimeout(bgmTimerHandle);
+  }
+}
+
+function startGame(lv) {
+  level = lv;
+  qIndex = 0;
+  score = 0;
+  lives = 3;
+  document.getElementById('menu').style.display = 'none';
+  document.getElementById('result').style.display = 'none';
+  document.getElementById('gameover').style.display = 'none';
+  document.getElementById('game').style.display = 'block';
+  updateLives();
+  nextQuestion();
+}
+
+function updateLives() {
+  let s = '';
+  for (let i = 0; i < 3; i++) s += i < lives ? '❤️' : '💀';
+  document.getElementById('lives').textContent = s;
+}
+
+function nextQuestion() {
+  if (lives <= 0) { showGameOver(); return; }
+  if (qIndex >= TOTAL) { showResult(); return; }
+  qIndex++;
+  current = makeQuestion(level);
+  document.getElementById('qcount').textContent = `もんだい ${qIndex}/${TOTAL}`;
+  document.getElementById('score').textContent = `💥 ${score}`;
+  document.getElementById('question').textContent = `${current.a} ${current.op} ${current.b} = ?`;
+
+  const choices = makeChoices(current.answer);
+  const wrap = document.getElementById('choices');
+  wrap.innerHTML = '';
+  choices.forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.textContent = c;
+    btn.onclick = () => answer(c, btn);
+    wrap.appendChild(btn);
+  });
+
+  startCountdown();
+}
+
+function startCountdown() {
+  clearInterval(countdownTimer);
+  timeLeft = TIME_LIMIT;
+  updateTimerUI();
+  countdownTimer = setInterval(() => {
+    timeLeft--;
+    updateTimerUI();
+    if (timeLeft <= 3 && timeLeft > 0) playTickSound(true);
+    if (timeLeft <= 0) {
+      clearInterval(countdownTimer);
+      timeUp();
+    }
+  }, 1000);
+}
+
+function updateTimerUI() {
+  const ring = document.getElementById('timerRing');
+  const num = document.getElementById('timerNum');
+  const pct = Math.max(0, (timeLeft / TIME_LIMIT) * 100);
+  ring.style.setProperty('--p', pct + '%');
+  num.textContent = timeLeft;
+  if (timeLeft <= 3) {
+    ring.classList.add('warn');
+    ring.style.background = `conic-gradient(#ff3b3b ${pct}%, #2a2a2a 0)`;
+  } else {
+    ring.classList.remove('warn');
+    ring.style.background = `conic-gradient(#3ddc6a ${pct}%, #2a2a2a 0)`;
+  }
+}
+
+function answer(value, btn) {
+  clearInterval(countdownTimer);
+  document.querySelectorAll('.choice-btn').forEach(b => b.onclick = null);
+  if (value === current.answer) {
+    btn.classList.add('correct');
+    score++;
+    shootZombie();
+  } else {
+    btn.classList.add('wrong');
+    biteAttack();
+  }
+}
+
+function timeUp() {
+  document.querySelectorAll('.choice-btn').forEach(b => b.onclick = null);
+  biteAttack();
+}
+
+const painWords = ['ぐああ!!', 'ウッ!!', 'ぎゃっ!!', 'グギャア!!'];
+
+function shootZombie() {
+  playGunshot();
+  const flash = document.getElementById('muzzleFlash');
+  flash.classList.add('flash');
+  setTimeout(() => flash.classList.remove('flash'), 150);
+
+  const overlay = document.getElementById('shoot-overlay');
+  const stage = document.getElementById('shootStage');
+  const zombieHit = document.getElementById('zombieHit');
+  const painText = document.getElementById('painText');
+
+  zombieHit.style.animation = 'none';
+  painText.style.animation = 'none';
+  void zombieHit.offsetWidth;
+  zombieHit.style.animation = '';
+  painText.style.animation = '';
+  painText.textContent = painWords[Math.floor(Math.random() * painWords.length)];
+
+  document.querySelectorAll('.blood-splat').forEach(el => el.remove());
+  for (let i = 0; i < 10; i++) {
+    const splat = document.createElement('span');
+    splat.className = 'blood-splat';
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 60 + Math.random() * 90;
+    splat.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+    splat.style.setProperty('--dy', `${Math.sin(angle) * dist}px`);
+    splat.style.animationDelay = (Math.random() * 0.1) + 's';
+    stage.appendChild(splat);
+  }
+
+  overlay.style.display = 'flex';
+  const crack = document.getElementById('crack-overlay');
+  crack.classList.remove('show');
+  void crack.offsetWidth;
+  crack.classList.add('show');
+  setTimeout(() => {
+    overlay.style.display = 'none';
+    crack.classList.remove('show');
+    nextQuestion();
+  }, 950);
+}
+
+function biteAttack() {
+  playBiteSound();
+  lives--;
+  updateLives();
+  const drip = document.getElementById('bloodDrip');
+  drip.classList.add('show');
+  const overlay = document.getElementById('bite-overlay');
+  overlay.classList.remove('strobe');
+  void overlay.offsetWidth;
+  overlay.classList.add('strobe');
+  overlay.style.display = 'flex';
+  document.body.classList.remove('shake-screen');
+  void document.body.offsetWidth;
+  document.body.classList.add('shake-screen');
+  setTimeout(() => {
+    overlay.style.display = 'none';
+    drip.classList.remove('show');
+    nextQuestion();
+  }, 1500);
+}
+
+function showResult() {
+  document.getElementById('game').style.display = 'none';
+  document.getElementById('result').style.display = 'block';
+  const ratio = score / TOTAL;
+  const emoji = ratio === 1 ? '🏆' : ratio >= 0.7 ? '🎉' : ratio >= 0.4 ? '😮‍💨' : '🩸';
+  const title = ratio === 1 ? '完全勝利!ゾンビ全滅!' : ratio >= 0.7 ? '生存成功!' : ratio >= 0.4 ? 'ギリギリ生還…' : 'なんとか生き残った…';
+  document.getElementById('resultEmoji').textContent = emoji;
+  document.getElementById('resultTitle').textContent = title;
+  document.getElementById('resultScore').textContent = `${TOTAL}問中 ${score}体 撃破!`;
+}
+
+function showGameOver() {
+  document.getElementById('game').style.display = 'none';
+  document.getElementById('gameover').style.display = 'block';
+  document.getElementById('gameoverScore').textContent = `${qIndex}問目で ${score}体 撃破したが、やられてしまった…`;
+}
+
+function goMenu() {
+  clearInterval(countdownTimer);
+  document.getElementById('result').style.display = 'none';
+  document.getElementById('gameover').style.display = 'none';
+  document.getElementById('menu').style.display = 'block';
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>たし算ひき算ゲーム</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", sans-serif;
+    background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+  #app {
+    width: 100%;
+    max-width: 420px;
+    padding: 16px;
+  }
+  .card {
+    background: #fff;
+    border-radius: 24px;
+    padding: 24px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+    text-align: center;
+  }
+  h1 {
+    font-size: 28px;
+    color: #ff6f91;
+    margin: 0 0 8px;
+  }
+  p.sub {
+    color: #888;
+    margin: 0 0 20px;
+    font-size: 14px;
+  }
+  .level-btn {
+    display: block;
+    width: 100%;
+    padding: 16px;
+    margin: 10px 0;
+    border: none;
+    border-radius: 16px;
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+    color: #fff;
+    transition: transform 0.1s;
+  }
+  .level-btn:active { transform: scale(0.96); }
+  .lv1 { background: #6fd08c; }
+  .lv2 { background: #ffb74d; }
+  .lv3 { background: #ff6f91; }
+
+  #game { display: none; }
+  .hud {
+    display: flex;
+    justify-content: space-between;
+    font-size: 14px;
+    color: #666;
+    margin-bottom: 12px;
+  }
+  .question {
+    font-size: 48px;
+    font-weight: bold;
+    color: #444;
+    margin: 20px 0;
+    min-height: 60px;
+  }
+  .choices {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .choice-btn {
+    padding: 20px;
+    font-size: 28px;
+    font-weight: bold;
+    border: none;
+    border-radius: 16px;
+    background: #f0f4ff;
+    color: #3a4a8a;
+    cursor: pointer;
+    transition: transform 0.1s, background 0.2s;
+  }
+  .choice-btn:active { transform: scale(0.94); }
+  .choice-btn.correct { background: #6fd08c; color: #fff; }
+  .choice-btn.wrong { background: #ff8a8a; color: #fff; }
+
+  .feedback {
+    font-size: 22px;
+    height: 36px;
+    margin-top: 10px;
+    font-weight: bold;
+  }
+  .feedback.ok { color: #4caf7d; }
+  .feedback.bad { color: #e05c5c; }
+
+  #zombie-overlay {
+    position: fixed;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    background: radial-gradient(circle at 50% 40%, #4a3b6b 0%, #221830 100%);
+    z-index: 999;
+    overflow-y: auto;
+    padding: 16px 0 32px;
+  }
+  .zombie {
+    font-size: 45vmin;
+    line-height: 1;
+    animation: pop 0.5s ease;
+    filter: drop-shadow(0 10px 20px rgba(0,0,0,0.5));
+    flex-shrink: 0;
+  }
+  .zombie-text {
+    color: #fff;
+    font-size: 22px;
+    font-weight: bold;
+    margin-top: 8px;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+  }
+  @keyframes pop {
+    0% { transform: scale(0) rotate(-10deg); }
+    50% { transform: scale(1.3) rotate(10deg); }
+    70% { transform: scale(0.95) rotate(-4deg); }
+    100% { transform: scale(1.1) rotate(0deg); }
+  }
+  #confetti {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 998;
+  }
+  .confetti-piece {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    top: -10px;
+    border-radius: 2px;
+    animation: fall 1.1s linear forwards;
+  }
+  @keyframes fall {
+    to { transform: translateY(110vh) rotate(360deg); opacity: 0.3; }
+  }
+
+  #result { display: none; }
+  .result-emoji { font-size: 60px; margin-bottom: 8px; }
+  .back-btn {
+    margin-top: 16px;
+    padding: 14px 24px;
+    border: none;
+    border-radius: 16px;
+    background: #8ab4f8;
+    color: #fff;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  .finger-explain {
+    margin-top: 16px;
+    background: #221830;
+    border-radius: 16px;
+    padding: 16px;
+    color: #fff;
+    max-width: 92vw;
+    flex-shrink: 0;
+  }
+  .finger-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 6px 0;
+    font-size: 30px;
+  }
+  .finger-label {
+    font-size: 14px;
+    color: #ffd54f;
+    margin-bottom: 2px;
+  }
+  .caption {
+    min-height: 28px;
+    font-size: 18px;
+    color: #fff;
+    font-weight: bold;
+    margin-bottom: 10px;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+  .caption.show { opacity: 1; }
+  .finger.crossed {
+    opacity: 0.3;
+    filter: grayscale(1);
+  }
+  .finger {
+    display: inline-block;
+    opacity: 0;
+    transform: scale(0);
+    animation: fingerPop 0.3s ease forwards;
+  }
+  .finger.finger-group-gap {
+    margin-left: 16px;
+  }
+  .finger-groups {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+  }
+  .finger-group {
+    display: inline-flex;
+    align-items: center;
+  }
+  .ten-label {
+    display: inline-block;
+    margin-left: 8px;
+    font-size: 18px;
+    font-weight: bold;
+    color: #ffd54f;
+    opacity: 0;
+    transform: scale(0);
+    animation: fingerPop 0.3s ease forwards;
+    background: rgba(255,255,255,0.15);
+    border-radius: 8px;
+    padding: 2px 8px;
+  }
+  @keyframes fingerPop {
+    0% { opacity: 0; transform: scale(0) rotate(-30deg); }
+    70% { opacity: 1; transform: scale(1.3) rotate(10deg); }
+    100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  }
+
+  .bgm-btn {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 1000;
+    background: #fff;
+    border: none;
+    border-radius: 50%;
+    width: 44px;
+    height: 44px;
+    font-size: 20px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div class="card" id="menu">
+    <h1>🧮 たし算ひき算ゲーム</h1>
+    <p class="sub">レベルをえらんでね!</p>
+    <button class="level-btn lv1" onclick="startGame(1)">😊 かんたん (10までのたし算)</button>
+    <button class="level-btn lv2" onclick="startGame(2)">🙂 ふつう (20までの たし算・ひき算)</button>
+    <button class="level-btn lv3" onclick="startGame(3)">😎 むずかしい (くり上がり・くり下がり)</button>
+  </div>
+
+  <div class="card" id="game">
+    <div class="hud">
+      <span id="qcount">もんだい 1/10</span>
+      <span id="score">⭐ 0</span>
+    </div>
+    <div class="question" id="question">?</div>
+    <div class="choices" id="choices"></div>
+    <div class="feedback" id="feedback"></div>
+  </div>
+
+  <div class="card" id="result">
+    <div class="result-emoji" id="resultEmoji">🎉</div>
+    <h1 id="resultTitle">よくできました!</h1>
+    <p class="sub" id="resultScore">10問中 8問せいかい</p>
+    <button class="back-btn" onclick="goMenu()">もう一回えらぶ</button>
+  </div>
+</div>
+
+<button class="bgm-btn" id="bgmBtn" onclick="toggleBgm()">🔇</button>
+<div id="zombie-overlay">
+  <div class="zombie">🧟</div>
+  <div class="zombie-text">😣 ざんねん!</div>
+  <div class="finger-explain">
+    <div class="caption" id="zombieCaption"></div>
+    <div id="fingerExplain"></div>
+  </div>
+</div>
+<div id="confetti"></div>
+
+<script>
+let level = 1;
+let qIndex = 0;
+let score = 0;
+const TOTAL = 10;
+let current = null;
+
+function rand(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+
+// ---- かわいい音 (Web Audio API で合成、音声ファイル不要) ----
+let audioCtx = null;
+function getCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+function playTone(freq, start, dur, type = 'sine', gainPeak = 0.25) {
+  const ctx = getCtx();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  const t0 = ctx.currentTime + start;
+  gain.gain.setValueAtTime(0, t0);
+  gain.gain.linearRampToValueAtTime(gainPeak, t0 + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.05);
+}
+function playCorrectSound() {
+  // 「ピンポンピーン♪」明るい上昇メロディ
+  playTone(523.25, 0,    0.18, 'triangle'); // ド
+  playTone(659.25, 0.12, 0.18, 'triangle'); // ミ
+  playTone(783.99, 0.24, 0.30, 'triangle'); // ソ
+}
+function playWrongSound() {
+  // 「ガビーン」コミカルな下降グリッサンド(トロンボーン風)
+  const ctx = getCtx();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sawtooth';
+  const t0 = ctx.currentTime;
+  osc.frequency.setValueAtTime(420, t0);
+  osc.frequency.exponentialRampToValueAtTime(110, t0 + 0.55);
+  gain.gain.setValueAtTime(0, t0);
+  gain.gain.linearRampToValueAtTime(0.18, t0 + 0.03);
+  gain.gain.linearRampToValueAtTime(0.18, t0 + 0.45);
+  gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.6);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(t0);
+  osc.stop(t0 + 0.65);
+}
+
+// ---- バックミュージック(かわいいループメロディ) ----
+let bgmOn = false;
+let bgmTimerHandle = null;
+
+// ド・レ・ミ・ファ・ソ・ラ・シ・ド(高)
+const N = { C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88, C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99, REST: 0 };
+
+// メロディ(音, 長さ拍) + ベース音(和音のルート)を組み合わせて単調さを減らす
+const bgmMelody = [
+  [N.C5, 0.5], [N.E5, 0.5], [N.G5, 0.5], [N.E5, 0.5],
+  [N.D5, 0.5], [N.REST, 0.25], [N.D5, 0.25], [N.C5, 1.0],
+  [N.A4, 0.5], [N.C5, 0.5], [N.D5, 0.5], [N.C5, 0.5],
+  [N.B4, 0.5], [N.REST, 0.25], [N.B4, 0.25], [N.A4, 1.0],
+  [N.G4, 0.5], [N.A4, 0.5], [N.B4, 0.5], [N.C5, 0.5],
+  [N.D5, 0.75], [N.E5, 0.25], [N.D5, 1.0],
+  [N.E5, 0.5], [N.D5, 0.5], [N.C5, 0.5], [N.B4, 0.5],
+  [N.A4, 0.5], [N.G4, 0.5], [N.C5, 1.0],
+];
+const bgmBass = [N.C4, N.C4, N.F4, N.F4, N.G4, N.G4, N.C4, N.C4];
+
+let bgmStep = 0;
+let bgmBeat = 0;
+const BEAT_MS = 320;
+
+function bgmTick() {
+  if (!bgmOn) return;
+  const [freq, beats] = bgmMelody[bgmStep % bgmMelody.length];
+  if (freq) playTone(freq, 0, beats * BEAT_MS / 1000 * 0.95, 'triangle', 0.07);
+  if (bgmStep % 4 === 0) {
+    const bass = bgmBass[Math.floor(bgmStep / 4) % bgmBass.length];
+    playTone(bass / 2, 0, 1.1, 'sine', 0.05);
+  }
+  bgmStep++;
+  const nextDelay = beats * BEAT_MS;
+  bgmTimerHandle = setTimeout(bgmTick, nextDelay);
+}
+
+function toggleBgm() {
+  bgmOn = !bgmOn;
+  const btn = document.getElementById('bgmBtn');
+  if (bgmOn) {
+    getCtx().resume();
+    btn.textContent = '🔊';
+    bgmStep = 0;
+    bgmTick();
+  } else {
+    btn.textContent = '🔇';
+    clearTimeout(bgmTimerHandle);
+  }
+}
+
+function makeQuestion(lv) {
+  let a, b, op;
+  if (lv === 1) {
+    op = '+';
+    a = rand(1, 8);
+    b = rand(1, 9 - a);
+  } else if (lv === 2) {
+    op = Math.random() < 0.5 ? '+' : '-';
+    if (op === '+') {
+      a = rand(1, 15);
+      b = rand(1, 20 - a);
+    } else {
+      a = rand(5, 20);
+      b = rand(1, a);
+    }
+  } else {
+    op = Math.random() < 0.5 ? '+' : '-';
+    if (op === '+') {
+      a = rand(5, 18);
+      b = rand(5, 18);
+    } else {
+      a = rand(11, 20);
+      b = rand(1, a - 1);
+      if (a - b < 1) b = a - 1;
+    }
+  }
+  const answer = op === '+' ? a + b : a - b;
+  return { a, b, op, answer };
+}
+
+function makeChoices(answer) {
+  const set = new Set([answer]);
+  while (set.size < 4) {
+    const delta = rand(-5, 5);
+    const c = answer + delta;
+    if (c >= 0 && c !== answer) set.add(c);
+  }
+  return shuffle(Array.from(set));
+}
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function startGame(lv) {
+  level = lv;
+  qIndex = 0;
+  score = 0;
+  document.getElementById('menu').style.display = 'none';
+  document.getElementById('result').style.display = 'none';
+  document.getElementById('game').style.display = 'block';
+  nextQuestion();
+}
+
+function nextQuestion() {
+  if (qIndex >= TOTAL) {
+    showResult();
+    return;
+  }
+  qIndex++;
+  current = makeQuestion(level);
+  document.getElementById('qcount').textContent = `もんだい ${qIndex}/${TOTAL}`;
+  document.getElementById('score').textContent = `⭐ ${score}`;
+  document.getElementById('question').textContent = `${current.a} ${current.op} ${current.b} = ?`;
+  document.getElementById('feedback').textContent = '';
+  document.getElementById('feedback').className = 'feedback';
+
+  const choices = makeChoices(current.answer);
+  const wrap = document.getElementById('choices');
+  wrap.innerHTML = '';
+  choices.forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.textContent = c;
+    btn.onclick = () => answer(c, btn);
+    wrap.appendChild(btn);
+  });
+}
+
+function answer(value, btn) {
+  document.querySelectorAll('.choice-btn').forEach(b => b.onclick = null);
+  const fb = document.getElementById('feedback');
+  if (value === current.answer) {
+    btn.classList.add('correct');
+    fb.textContent = '🎉 せいかい!';
+    fb.className = 'feedback ok';
+    score++;
+    playCorrectSound();
+    burstConfetti();
+    setTimeout(nextQuestion, 900);
+  } else {
+    btn.classList.add('wrong');
+    fb.textContent = `😣 ざんねん… こたえは ${current.answer}`;
+    fb.className = 'feedback bad';
+    playWrongSound();
+    const dur = showZombie(current);
+    setTimeout(nextQuestion, dur);
+  }
+}
+
+function fingerRow(id, count, crossed = 0) {
+  return `<div class="finger-row" id="${id}">${fingerRowInner(count, crossed)}</div>`;
+}
+
+let zombieTimers = [];
+function clearZombieTimers() {
+  zombieTimers.forEach(t => clearTimeout(t));
+  zombieTimers = [];
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+function setCaption(text) {
+  const cap = document.getElementById('zombieCaption');
+  cap.classList.remove('show');
+  setTimeout(() => {
+    cap.textContent = text;
+    cap.classList.add('show');
+  }, 150);
+  speakText(text);
+}
+
+let jaVoice = null;
+function pickJaVoice() {
+  const voices = speechSynthesis.getVoices();
+  jaVoice = voices.find(v => v.lang === 'ja-JP') || voices.find(v => v.lang && v.lang.startsWith('ja')) || null;
+}
+if ('speechSynthesis' in window) {
+  pickJaVoice();
+  speechSynthesis.onvoiceschanged = pickJaVoice;
+}
+function toSpokenText(text) {
+  return text
+    .replace(/＋|\+/g, ' たす ')
+    .replace(/－|-/g, ' ひく ')
+    .replace(/＝|=/g, ' わ ');
+}
+function speakText(text) {
+  if (!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(toSpokenText(text));
+  utter.lang = 'ja-JP';
+  if (jaVoice) utter.voice = jaVoice;
+  utter.rate = 0.5;
+  utter.pitch = 1.25;
+  speechSynthesis.speak(utter);
+}
+
+function showZombie(q) {
+  const { a, b, op, answer } = q;
+  const overlay = document.getElementById('zombie-overlay');
+  const explain = document.getElementById('fingerExplain');
+  clearZombieTimers();
+  explain.innerHTML = '';
+  overlay.style.display = 'flex';
+
+  let html = '';
+  if (op === '+') {
+    html += `<div class="finger-label">${a} の ゆび</div>${fingerRow('rowA', a)}`;
+    html += `<div class="finger-label">＋ ${b} の ゆび</div><div id="rowB" class="finger-row" style="display:none"></div>`;
+    html += `<div class="finger-label">ぜんぶ かぞえると…</div><div id="rowSum" class="finger-row" style="display:none"></div>`;
+    html += `<div class="finger-label" id="finalLine" style="color:#6fd08c;font-size:18px;opacity:0;"></div>`;
+  } else {
+    html += `<div class="finger-label">${a} の ゆび</div>${fingerRow('rowA', a)}`;
+    html += `<div class="finger-label">${b} 本 おる(けす)と…</div><div id="rowB" class="finger-row" style="display:none"></div>`;
+    html += `<div class="finger-label" id="finalLine" style="color:#6fd08c;font-size:18px;opacity:0;"></div>`;
+  }
+  explain.innerHTML = html;
+
+  const aTime = a * 0.35 + 0.4;
+  let t = 0;
+  zombieTimers.push(setTimeout(() => setCaption(`まず ${a} の ゆびを 1本ずつ たててみよう`), t * 1000));
+
+  if (op === '+') {
+    t = aTime + 0.8;
+    zombieTimers.push(setTimeout(() => {
+      setCaption(`つぎに ${b} 本 たしてみよう`);
+      document.getElementById('rowB').style.display = 'flex';
+      document.getElementById('rowB').innerHTML = fingerRowInner(b);
+    }, t * 1000));
+
+    t += b * 0.35 + 1.0;
+    zombieTimers.push(setTimeout(() => {
+      setCaption('ぜんぶの ゆびを かぞえてみよう');
+      document.getElementById('rowSum').style.display = 'flex';
+      document.getElementById('rowSum').innerHTML = fingerRowInner(a + b);
+    }, t * 1000));
+
+    t += (a + b) * 0.35 + 1.2;
+    zombieTimers.push(setTimeout(() => {
+      setCaption(`${a} ＋ ${b} わ ${answer} だね!`);
+      const fl = document.getElementById('finalLine');
+      fl.textContent = `${a} ＋ ${b} ＝ ${answer}`;
+      fl.style.transition = 'opacity 0.4s';
+      fl.style.opacity = 1;
+    }, t * 1000));
+    t += 2.2;
+  } else {
+    t = aTime + 0.8;
+    zombieTimers.push(setTimeout(() => {
+      setCaption(`${b} 本 おって けしてみよう`);
+      document.getElementById('rowB').style.display = 'flex';
+      document.getElementById('rowB').innerHTML = fingerRowInner(a, b);
+    }, t * 1000));
+
+    t += a * 0.2 + 1.4;
+    zombieTimers.push(setTimeout(() => {
+      setCaption(`のこった ゆびを かぞえると ${answer} 本だね!`);
+      const fl = document.getElementById('finalLine');
+      fl.textContent = `${a} － ${b} ＝ ${answer}`;
+      fl.style.transition = 'opacity 0.4s';
+      fl.style.opacity = 1;
+    }, t * 1000));
+    t += 2.2;
+  }
+
+  const totalMs = (t + 1) * 1000;
+  zombieTimers.push(setTimeout(() => { overlay.style.display = 'none'; }, totalMs));
+  return totalMs;
+}
+
+function fingerRowInner(count, crossed = 0) {
+  // 10本ずつのグループに分け、10本のかたまりは連続表示+右に「10」、
+  // 残り(10未満)は5本ごとに間隔をあけて見やすくする
+  const groups = [];
+  let remaining = count;
+  while (remaining > 0) {
+    if (remaining >= 10) { groups.push(10); remaining -= 10; }
+    else { groups.push(remaining); remaining = 0; }
+  }
+
+  let html = '<span class="finger-groups">';
+  let idx = 0;
+  groups.forEach((gSize, gi) => {
+    const isTen = gSize === 10;
+    html += '<span class="finger-group">';
+    for (let j = 0; j < gSize; j++) {
+      const isCrossed = idx >= count - crossed;
+      const delay = (idx * 0.35).toFixed(2);
+      const groupGap = (!isTen && j > 0 && j % 5 === 0) ? ' finger-group-gap' : '';
+      html += `<span class="finger${isCrossed ? ' crossed' : ''}${groupGap}" style="animation-delay:${delay}s">☝️</span>`;
+      idx++;
+    }
+    html += `<span class="ten-label" style="animation-delay:${(idx * 0.35).toFixed(2)}s">${gSize}</span>`;
+    html += '</span>';
+  });
+  html += '</span>';
+  return html;
+}
+
+function burstConfetti() {
+  const colors = ['#ff6f91', '#ffb74d', '#6fd08c', '#8ab4f8', '#ffd54f'];
+  const wrap = document.getElementById('confetti');
+  for (let i = 0; i < 18; i++) {
+    const p = document.createElement('div');
+    p.className = 'confetti-piece';
+    p.style.left = rand(0, 100) + 'vw';
+    p.style.background = colors[rand(0, colors.length - 1)];
+    p.style.animationDelay = (Math.random() * 0.2) + 's';
+    wrap.appendChild(p);
+    setTimeout(() => p.remove(), 1300);
+  }
+}
+
+function showResult() {
+  document.getElementById('game').style.display = 'none';
+  document.getElementById('result').style.display = 'block';
+  const ratio = score / TOTAL;
+  const emoji = ratio === 1 ? '🏆' : ratio >= 0.7 ? '🎉' : ratio >= 0.4 ? '😊' : '💪';
+  const title = ratio === 1 ? 'パーフェクト!すごい!' : ratio >= 0.7 ? 'よくできました!' : ratio >= 0.4 ? 'がんばったね!' : 'もう一回チャレンジしよう!';
+  document.getElementById('resultEmoji').textContent = emoji;
+  document.getElementById('resultTitle').textContent = title;
+  document.getElementById('resultScore').textContent = `${TOTAL}問中 ${score}問せいかい`;
+  if (ratio >= 0.7) burstConfetti();
+}
+
+function goMenu() {
+  document.getElementById('result').style.display = 'none';
+  document.getElementById('menu').style.display = 'block';
+}
+</script>
+
+</body>
+</html>
